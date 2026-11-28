@@ -54,7 +54,7 @@ jobs:
           anchor --version
 
       - name: Policy engine tests (pure Rust)
-        run: cargo test -p relay-policies
+        run: cargo test -p relay-policies -p relay-adapters
 
       - name: Build program
         run: |

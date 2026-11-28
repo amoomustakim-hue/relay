@@ -1,0 +1,30 @@
+{
+  "name": "spl-token-transfer",
+  "version": "1.0.0",
+  "relay_interface": "^1.0.0",
+  "program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  "status": "built-in",
+  "description": "Built into RELAY Core as `execute_transfer`: moves a classic SPL token from the vault to a token account owned by an approved recipient via `transfer_checked`, signed by the Execution Account PDA after all policy checks pass.",
+  "operations": [
+    {
+      "code": "transfer",
+      "op_bit": 1,
+      "description": "Transfer `amount` base units to an approved recipient.",
+      "params": { "amount": "u64", "purpose": "[u8; 64] (required, non-empty)", "intent_hash": "[u8; 32] (optional)" },
+      "accounts": [
+        { "name": "vault_token_account", "writable": true, "signer": false, "rule": "vault_token_account" },
+        { "name": "mint", "writable": false, "signer": false, "rule": "vault_mint" },
+        { "name": "destination", "writable": true, "signer": false, "rule": "approved_recipient_token_account" },
+        { "name": "authority", "writable": false, "signer": true, "rule": "execution_account" },
+        { "name": "token_program", "writable": false, "signer": false, "rule": "program:TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }
+      ]
+    }
+  ],
+  "assets": "any",
+  "permissions": ["TRANSFER"],
+  "errors": [],
+  "audit": { "status": "none", "reports": [] },
+  "docs": "https://github.com/amoomustakim-hue/relay/blob/main/docs/adapters/ADAPTER_SPEC.md",
+  "repository": "https://github.com/amoomustakim-hue/relay",
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,10 @@
+[package]
+name = "relay-adapters"
+version = "0.1.0"
+description = "RELAY adapter interface: operation codes, adapter descriptors and compatibility rules"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

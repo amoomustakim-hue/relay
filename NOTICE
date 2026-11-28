@@ -1,0 +1,10 @@
+RELAY
+Copyright 2026 The RELAY contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+RELAY depends on third-party open-source software, including the Anchor framework,
+the Solana/Agave crates and web3.js, SPL Token, and the Model Context Protocol SDK.
+These are used under their own licenses; see docs/DEPENDENCIES.md for the list.
+No third-party source code is vendored into this repository, except the Anchor-generated
+IDL/type files produced from RELAY's own program.
