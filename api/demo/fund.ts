@@ -2,7 +2,7 @@
 // Vercel Serverless Function. See ../_lib/demo-fund.ts for the safeguards.
 // Dependencies are loaded lazily so a startup failure returns a JSON error instead of crashing.
 
-type Lib = typeof import("../_lib/demo-fund");
+type Lib = typeof import("../_lib/demo-fund.js");
 type Web3 = typeof import("@solana/web3.js");
 
 interface Req {
@@ -20,13 +20,13 @@ interface Res {
 let state:
   | {
       lib: Lib;
-      deps: import("../_lib/demo-fund").FundDeps;
+      deps: import("../_lib/demo-fund.js").FundDeps;
     }
   | undefined;
 
 async function init() {
   if (state) return state;
-  const lib: Lib = await import("../_lib/demo-fund");
+  const lib: Lib = await import("../_lib/demo-fund.js");
   const web3: Web3 = await import("@solana/web3.js");
   const config = lib.configFromEnv(process.env);
   state = {
