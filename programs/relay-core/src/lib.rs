@@ -111,16 +111,22 @@ pub mod relay_core {
 
     // ----- Policies -----
 
-    pub fn configure_policy(ctx: Context<ConfigurePolicy>, max_per_tx: u64, daily_limit: u64) -> Result<()> {
-        instructions::policy::configure_policy(ctx, max_per_tx, daily_limit)
+    pub fn configure_policy(
+        ctx: Context<ConfigurePolicy>,
+        max_per_tx: u64,
+        daily_limit: u64,
+        approval_limit: u64,
+    ) -> Result<()> {
+        instructions::policy::configure_policy(ctx, max_per_tx, daily_limit, approval_limit)
     }
 
     pub fn update_spending_limit(
         ctx: Context<UpdateSpendingLimit>,
         max_per_tx: u64,
         daily_limit: u64,
+        approval_limit: u64,
     ) -> Result<()> {
-        instructions::policy::update_spending_limit(ctx, max_per_tx, daily_limit)
+        instructions::policy::update_spending_limit(ctx, max_per_tx, daily_limit, approval_limit)
     }
 
     // ----- Agent execution (built-in SPL Token Transfer adapter) -----
@@ -130,8 +136,39 @@ pub mod relay_core {
         amount: u64,
         nonce: u64,
         request_id: [u8; 16],
+        purpose: [u8; 64],
+        intent_hash: [u8; 32],
     ) -> Result<()> {
-        instructions::execute::execute_transfer(ctx, amount, nonce, request_id)
+        instructions::execute::execute_transfer(ctx, amount, nonce, request_id, purpose, intent_hash)
+    }
+
+    // ----- Approval escalation -----
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn request_transfer(
+        ctx: Context<RequestTransfer>,
+        amount: u64,
+        nonce: u64,
+        request_id: [u8; 16],
+        purpose: [u8; 64],
+        intent_hash: [u8; 32],
+        ttl_seconds: u32,
+    ) -> Result<()> {
+        instructions::requests::request_transfer(ctx, amount, nonce, request_id, purpose, intent_hash, ttl_seconds)
+    }
+
+    pub fn approve_request(ctx: Context<ApproveRequest>) -> Result<()> {
+        instructions::requests::approve_request(ctx)
+    }
+
+    pub fn deny_request(ctx: Context<DenyRequest>) -> Result<()> {
+        instructions::requests::deny_request(ctx)
+    }
+
+    // ----- Circuit breaker -----
+
+    pub fn configure_circuit_breaker(ctx: Context<ConfigureCircuitBreaker>, limit: u64) -> Result<()> {
+        instructions::assets::configure_circuit_breaker(ctx, limit)
     }
 
     // ----- Records -----

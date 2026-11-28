@@ -67,6 +67,11 @@ pub struct VaultAccount {
     pub total_executed: u128,
     /// Reserved for share-based accounting; always 0 in v1.
     pub total_shares: u128,
+    /// Circuit breaker: max total spent by ALL agents per window in this mint.
+    /// When an execution would exceed it, the account is suspended instead. `0` = disabled.
+    pub breaker_limit: u64,
+    pub breaker_window_start: i64,
+    pub breaker_spent: u64,
     pub reserved: [u8; 32],
 }
 
@@ -112,6 +117,9 @@ pub struct ExecutionPolicy {
     pub decimals: u8,
     pub max_per_tx: u64,
     pub daily_limit: u64,
+    /// Escalation: amounts up to this can be REQUESTED by the agent and executed only after
+    /// owner approval. `0` = disabled; otherwise must be > `max_per_tx`.
+    pub approval_limit: u64,
     pub window_start: i64,
     pub spent_in_window: u64,
     pub lifetime_spent: u128,
@@ -141,5 +149,36 @@ pub struct TransactionRecord {
     pub amount: u64,
     pub slot: u64,
     pub timestamp: i64,
+    pub rent_payer: Pubkey,
+    /// `OUTCOME_*` constant: executed, blocked by circuit breaker, or approved by owner.
+    pub outcome: u8,
+    /// Human-readable reason supplied by the agent (UTF-8, zero-padded), e.g. "invoice #1042".
+    pub purpose: [u8; 64],
+    /// Optional hash committing to the agent's off-chain reasoning/prompt (all zeros = none).
+    pub intent_hash: [u8; 32],
+}
+
+/// An agent's request to move more than it may move alone. Executes only on owner approval.
+///
+/// Seeds: `["request", agent_authorization, nonce.to_le_bytes()]`. Creating a request
+/// consumes the agent's nonce, so requests and executions share one replay-protection sequence.
+#[account]
+#[derive(InitSpace, Debug)]
+pub struct ExecutionRequest {
+    pub version: u8,
+    pub bump: u8,
+    pub execution_account: Pubkey,
+    pub agent_authorization: Pubkey,
+    pub agent: Pubkey,
+    pub nonce: u64,
+    pub request_id: [u8; 16],
+    pub mint: Pubkey,
+    pub destination: Pubkey,
+    pub recipient_owner: Pubkey,
+    pub amount: u64,
+    pub purpose: [u8; 64],
+    pub intent_hash: [u8; 32],
+    pub created_at: i64,
+    pub expires_at: i64,
     pub rent_payer: Pubkey,
 }

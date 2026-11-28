@@ -19,7 +19,14 @@ For every agent request, `relay-core` checks on-chain:
 - The amount is within the per-transaction limit and the daily limit (a fixed 24-hour window).
 - The vault has enough balance.
 
+Every payment must also carry a **purpose** (e.g. "invoice #1042"), stored on-chain with the record.
+
 Only then does it move tokens, by CPI to SPL Token signed with the Execution Account PDA. Each successful execution writes a `TransactionRecord` account and emits an event.
+
+Beyond hard limits:
+
+- **Approval escalation:** above its autonomous limit, an agent can *request* a transfer (up to a separate approval limit). Tokens move only when the owner approves on-chain.
+- **Circuit breaker:** a cap on total spending by all agents per day. If a transfer would exceed it, the program freezes the whole account instead of paying.
 
 The owner can withdraw at any time, even while the account is suspended. The owner can also revoke agents and rotate ownership in two steps. An optional **guardian** key can only suspend the account or revoke agents.
 

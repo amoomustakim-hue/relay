@@ -143,6 +143,42 @@ pub const fn is_expired(expires_at: Option<i64>, now: i64) -> bool {
     }
 }
 
+/// Outcome of the account-wide circuit breaker for one mint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BreakerDecision {
+    /// No breaker configured (`limit == 0`).
+    Disabled,
+    /// Spend fits; persist this state.
+    Allowed(SpendState),
+    /// Spend would push total agent spending in the window above the limit:
+    /// the account must be frozen and the spend must not happen.
+    Tripped,
+}
+
+/// Evaluate the circuit breaker: total spending across ALL agents for one mint, per window.
+/// Overflow is treated as a trip (fail closed).
+pub fn breaker_check(limit: u64, state: SpendState, now: i64, amount: u64) -> BreakerDecision {
+    if limit == 0 {
+        return BreakerDecision::Disabled;
+    }
+    let window = current_window(state, now);
+    match window.spent_in_window.checked_add(amount) {
+        Some(total) if total <= limit => BreakerDecision::Allowed(SpendState {
+            window_start: window.window_start,
+            spent_in_window: total,
+        }),
+        _ => BreakerDecision::Tripped,
+    }
+}
+
+/// An approval limit is either disabled (`0`) or above the autonomous per-transaction limit.
+pub const fn validate_approval_limit(max_per_tx: u64, approval_limit: u64) -> Result<(), PolicyError> {
+    if approval_limit != 0 && approval_limit <= max_per_tx {
+        return Err(PolicyError::InvalidLimits);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -217,6 +253,28 @@ mod tests {
         assert!(ops::is_valid_mask(ops::TRANSFER));
         assert!(!ops::is_valid_mask(0));
         assert!(!ops::is_valid_mask(1 << 5));
+    }
+
+    #[test]
+    fn breaker() {
+        let s = SpendState::default();
+        assert_eq!(breaker_check(0, s, T0, 1_000), BreakerDecision::Disabled);
+        let s = match breaker_check(60, s, T0, 50) {
+            BreakerDecision::Allowed(s) => s,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(breaker_check(60, s, T0 + 1, 11), BreakerDecision::Tripped);
+        assert!(matches!(breaker_check(60, s, T0 + 1, 10), BreakerDecision::Allowed(_)));
+        assert!(matches!(breaker_check(60, s, T0 + WINDOW_SECONDS, 60), BreakerDecision::Allowed(_)));
+        let full = SpendState { window_start: T0, spent_in_window: u64::MAX };
+        assert_eq!(breaker_check(u64::MAX, full, T0, 1), BreakerDecision::Tripped);
+    }
+
+    #[test]
+    fn approval_limit() {
+        assert!(validate_approval_limit(50, 0).is_ok());
+        assert!(validate_approval_limit(50, 51).is_ok());
+        assert_eq!(validate_approval_limit(50, 50), Err(PolicyError::InvalidLimits));
     }
 
     mod props {

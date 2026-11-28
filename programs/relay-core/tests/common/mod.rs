@@ -58,6 +58,15 @@ pub fn pda_record(auth: &Pubkey, nonce: u64) -> Pubkey {
     Pubkey::find_program_address(&[RECORD_SEED, auth.as_ref(), &nonce.to_le_bytes()], &relay_core::ID).0
 }
 
+pub fn purpose(s: &str) -> [u8; 64] {
+    let mut p = [0u8; 64];
+    p[..s.len()].copy_from_slice(s.as_bytes());
+    p
+}
+pub fn pda_request(auth: &Pubkey, nonce: u64) -> Pubkey {
+    Pubkey::find_program_address(&[REQUEST_SEED, auth.as_ref(), &nonce.to_le_bytes()], &relay_core::ID).0
+}
+
 pub fn label(s: &str) -> [u8; 32] {
     let mut l = [0u8; 32];
     l[..s.len()].copy_from_slice(s.as_bytes());
@@ -171,7 +180,7 @@ impl Fixture {
         let r = f.recipient.pubkey();
         f.add_recipient(&r).unwrap();
         f.add_program(&token_program()).unwrap();
-        f.configure_policy(50 * UNIT, 100 * UNIT).unwrap();
+        f.configure_policy(50 * UNIT, 100 * UNIT, 500 * UNIT).unwrap();
         f
     }
 
@@ -413,10 +422,10 @@ impl Fixture {
         self.send(&[ix], &[&owner])
     }
 
-    pub fn configure_policy_for(&mut self, agent: &Pubkey, max_per_tx: u64, daily_limit: u64) -> Result<(), String> {
+    pub fn configure_policy_for(&mut self, agent: &Pubkey, max_per_tx: u64, daily_limit: u64, approval_limit: u64) -> Result<(), String> {
         let auth = pda_agent(&self.ea, agent);
         let ix = self.ix(
-            relay_core::instruction::ConfigurePolicy { max_per_tx, daily_limit },
+            relay_core::instruction::ConfigurePolicy { max_per_tx, daily_limit, approval_limit },
             relay_core::accounts::ConfigurePolicy {
                 owner: self.owner.pubkey(),
                 execution_account: self.ea,
@@ -431,14 +440,14 @@ impl Fixture {
         self.send(&[ix], &[&owner])
     }
 
-    pub fn configure_policy(&mut self, max_per_tx: u64, daily_limit: u64) -> Result<(), String> {
+    pub fn configure_policy(&mut self, max_per_tx: u64, daily_limit: u64, approval_limit: u64) -> Result<(), String> {
         let agent = self.agent.pubkey();
-        self.configure_policy_for(&agent, max_per_tx, daily_limit)
+        self.configure_policy_for(&agent, max_per_tx, daily_limit, approval_limit)
     }
 
-    pub fn update_spending_limit(&mut self, max_per_tx: u64, daily_limit: u64) -> Result<(), String> {
+    pub fn update_spending_limit(&mut self, max_per_tx: u64, daily_limit: u64, approval_limit: u64) -> Result<(), String> {
         let ix = self.ix(
-            relay_core::instruction::UpdateSpendingLimit { max_per_tx, daily_limit },
+            relay_core::instruction::UpdateSpendingLimit { max_per_tx, daily_limit, approval_limit },
             relay_core::accounts::UpdateSpendingLimit {
                 owner: self.owner.pubkey(),
                 execution_account: self.ea,
@@ -517,6 +526,8 @@ impl Fixture {
                 amount: p.amount,
                 nonce: p.nonce.unwrap_or(next_nonce),
                 request_id: [7u8; 16],
+                purpose: p.purpose,
+                intent_hash: [9u8; 32],
             },
             relay_core::accounts::ExecuteTransfer {
                 agent: p.agent,
@@ -546,6 +557,100 @@ impl Fixture {
         let p = ExecParams::new(&agent.pubkey(), amount);
         self.execute_with(&agent, p)
     }
+
+    // ------------------------------------------------------------ escalation & breaker
+
+    pub fn request_transfer_with(&mut self, amount: u64, purpose_bytes: [u8; 64], ttl_seconds: u32) -> Result<u64, String> {
+        let nonce = self.agent_auth().next_nonce;
+        let ix = self.ix(
+            relay_core::instruction::RequestTransfer {
+                amount,
+                nonce,
+                request_id: [3u8; 16],
+                purpose: purpose_bytes,
+                intent_hash: [0u8; 32],
+                ttl_seconds,
+            },
+            relay_core::accounts::RequestTransfer {
+                agent: self.agent.pubkey(),
+                payer: self.agent.pubkey(),
+                execution_account: self.ea,
+                agent_authorization: self.auth,
+                execution_policy: self.policy,
+                vault: self.vault,
+                mint: self.mint,
+                vault_token_account: self.vault_ta,
+                destination: self.recipient_ta,
+                execution_request: pda_request(&self.auth, nonce),
+                token_program: token_program(),
+                system_program: system_program::ID,
+            },
+        );
+        let agent = self.agent.insecure_clone();
+        self.send(&[ix], &[&agent]).map(|_| nonce)
+    }
+
+    pub fn request_transfer(&mut self, amount: u64) -> Result<u64, String> {
+        self.request_transfer_with(amount, purpose("invoice #1042"), 3_600)
+    }
+
+    pub fn approve_as(&mut self, signer: &Keypair, nonce: u64, destination: &Pubkey) -> Result<(), String> {
+        let ix = self.ix(
+            relay_core::instruction::ApproveRequest {},
+            relay_core::accounts::ApproveRequest {
+                owner: signer.pubkey(),
+                execution_account: self.ea,
+                agent_authorization: self.auth,
+                execution_policy: self.policy,
+                vault: self.vault,
+                mint: self.mint,
+                vault_token_account: self.vault_ta,
+                destination: *destination,
+                execution_request: pda_request(&self.auth, nonce),
+                transaction_record: pda_record(&self.auth, nonce),
+                rent_payer: self.agent.pubkey(),
+                token_program: token_program(),
+                system_program: system_program::ID,
+            },
+        );
+        self.send(&[ix], &[signer])
+    }
+
+    pub fn approve(&mut self, nonce: u64) -> Result<(), String> {
+        let owner = self.owner.insecure_clone();
+        let dest = self.recipient_ta;
+        self.approve_as(&owner, nonce, &dest)
+    }
+
+    pub fn deny_as(&mut self, signer: &Keypair, nonce: u64) -> Result<(), String> {
+        let ix = self.ix(
+            relay_core::instruction::DenyRequest {},
+            relay_core::accounts::DenyRequest {
+                authority: signer.pubkey(),
+                execution_account: self.ea,
+                execution_request: pda_request(&self.auth, nonce),
+                rent_payer: self.agent.pubkey(),
+            },
+        );
+        self.send(&[ix], &[signer])
+    }
+
+    pub fn configure_breaker_as(&mut self, signer: &Keypair, limit: u64) -> Result<(), String> {
+        let ix = self.ix(
+            relay_core::instruction::ConfigureCircuitBreaker { limit },
+            relay_core::accounts::ConfigureCircuitBreaker {
+                owner: signer.pubkey(),
+                execution_account: self.ea,
+                vault: self.vault,
+            },
+        );
+        self.send(&[ix], &[signer])
+    }
+
+    pub fn configure_breaker(&mut self, limit: u64) -> Result<(), String> {
+        let owner = self.owner.insecure_clone();
+        self.configure_breaker_as(&owner, limit)
+    }
 }
 
 #[derive(Clone)]
@@ -561,6 +666,7 @@ pub struct ExecParams {
     pub vault_ta: Option<Pubkey>,
     pub destination: Option<Pubkey>,
     pub token_program: Option<Pubkey>,
+    pub purpose: [u8; 64],
 }
 
 impl ExecParams {
@@ -577,6 +683,7 @@ impl ExecParams {
             vault_ta: None,
             destination: None,
             token_program: None,
+            purpose: purpose("test payment"),
         }
     }
 }

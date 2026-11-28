@@ -16,3 +16,18 @@ pub const MAX_APPROVED_RECIPIENTS: usize = 16;
 
 /// Operation codes stored in `TransactionRecord::operation`.
 pub const OPERATION_TRANSFER: u8 = 1;
+pub const REQUEST_SEED: &[u8] = b"request";
+
+/// `TransactionRecord::outcome` values.
+pub const OUTCOME_EXECUTED: u8 = 0;
+/// The circuit breaker tripped: no tokens moved and the account was suspended.
+pub const OUTCOME_BLOCKED_BY_BREAKER: u8 = 1;
+/// An escalated request was approved by the owner and executed.
+pub const OUTCOME_APPROVED_BY_OWNER: u8 = 2;
+
+/// Bytes available for a human-readable payment purpose (UTF-8, zero-padded).
+pub const PURPOSE_LEN: usize = 64;
+
+/// Escalated requests must expire between 1 minute and 7 days after creation.
+pub const MIN_REQUEST_TTL: u32 = 60;
+pub const MAX_REQUEST_TTL: u32 = 7 * 86_400;

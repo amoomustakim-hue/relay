@@ -62,6 +62,9 @@ pub fn register_asset(ctx: Context<RegisterAsset>) -> Result<()> {
     vault.total_withdrawn = 0;
     vault.total_executed = 0;
     vault.total_shares = 0;
+    vault.breaker_limit = 0;
+    vault.breaker_window_start = 0;
+    vault.breaker_spent = 0;
     vault.reserved = [0; 32];
 
     emit!(AssetRegistered {
@@ -204,6 +207,43 @@ pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         mint: vault.mint,
         destination: ctx.accounts.destination.key(),
         amount,
+    });
+    Ok(())
+}
+
+// ---------------------------------------------------------------- circuit breaker (owner only)
+
+#[derive(Accounts)]
+pub struct ConfigureCircuitBreaker<'info> {
+    pub owner: Signer<'info>,
+    #[account(
+        has_one = owner @ RelayError::NotOwner,
+        seeds = [EXECUTION_ACCOUNT_SEED, execution_account.creator.as_ref(), &execution_account.account_id.to_le_bytes()],
+        bump = execution_account.bump,
+    )]
+    pub execution_account: Account<'info, ExecutionAccount>,
+    #[account(
+        mut,
+        has_one = execution_account,
+        seeds = [VAULT_SEED, execution_account.key().as_ref(), vault.mint.as_ref()],
+        bump = vault.bump,
+    )]
+    pub vault: Account<'info, VaultAccount>,
+}
+
+/// Sets the account-wide limit on autonomous agent spending in this mint per 24h window
+/// (`0` disables it) and resets the breaker's window. After a trip, the owner reviews,
+/// calls this to reset, then `reactivate_execution_account`.
+pub fn configure_circuit_breaker(ctx: Context<ConfigureCircuitBreaker>, limit: u64) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
+    let vault = &mut ctx.accounts.vault;
+    vault.breaker_limit = limit;
+    vault.breaker_window_start = now;
+    vault.breaker_spent = 0;
+    emit!(CircuitBreakerConfigured {
+        execution_account: vault.execution_account,
+        mint: vault.mint,
+        limit,
     });
     Ok(())
 }

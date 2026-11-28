@@ -2,13 +2,14 @@
 
 use anchor_lang::prelude::*;
 use anchor_spl::token::Mint;
-use relay_policies::SpendLimits;
+use relay_policies::{validate_approval_limit, SpendLimits};
 
 use crate::{constants::*, errors::RelayError, events::*, state::*};
 
-fn validate_limits(max_per_tx: u64, daily_limit: u64) -> Result<()> {
+fn validate_limits(max_per_tx: u64, daily_limit: u64, approval_limit: u64) -> Result<()> {
     SpendLimits { max_per_tx, daily_limit }
         .validate()
+        .and_then(|_| validate_approval_limit(max_per_tx, approval_limit))
         .map_err(|e| error!(RelayError::from(e)))
 }
 
@@ -49,8 +50,13 @@ pub struct ConfigurePolicy<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn configure_policy(ctx: Context<ConfigurePolicy>, max_per_tx: u64, daily_limit: u64) -> Result<()> {
-    validate_limits(max_per_tx, daily_limit)?;
+pub fn configure_policy(
+    ctx: Context<ConfigurePolicy>,
+    max_per_tx: u64,
+    daily_limit: u64,
+    approval_limit: u64,
+) -> Result<()> {
+    validate_limits(max_per_tx, daily_limit, approval_limit)?;
     require!(
         ctx.accounts.mint.decimals == ctx.accounts.vault.decimals,
         RelayError::DecimalsMismatch
@@ -64,6 +70,7 @@ pub fn configure_policy(ctx: Context<ConfigurePolicy>, max_per_tx: u64, daily_li
     p.decimals = ctx.accounts.mint.decimals;
     p.max_per_tx = max_per_tx;
     p.daily_limit = daily_limit;
+    p.approval_limit = approval_limit;
     p.window_start = 0;
     p.spent_in_window = 0;
     p.lifetime_spent = 0;
@@ -76,6 +83,7 @@ pub fn configure_policy(ctx: Context<ConfigurePolicy>, max_per_tx: u64, daily_li
         mint: p.mint,
         max_per_tx,
         daily_limit,
+        approval_limit,
     });
     Ok(())
 }
@@ -110,17 +118,20 @@ pub fn update_spending_limit(
     ctx: Context<UpdateSpendingLimit>,
     max_per_tx: u64,
     daily_limit: u64,
+    approval_limit: u64,
 ) -> Result<()> {
-    validate_limits(max_per_tx, daily_limit)?;
+    validate_limits(max_per_tx, daily_limit, approval_limit)?;
     let p = &mut ctx.accounts.execution_policy;
     p.max_per_tx = max_per_tx;
     p.daily_limit = daily_limit;
+    p.approval_limit = approval_limit;
     emit!(PolicyConfigured {
         execution_account: p.execution_account,
         agent: ctx.accounts.agent_authorization.agent,
         mint: p.mint,
         max_per_tx,
         daily_limit,
+        approval_limit,
     });
     Ok(())
 }

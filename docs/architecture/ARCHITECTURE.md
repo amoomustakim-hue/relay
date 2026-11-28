@@ -225,6 +225,14 @@ Every check has a dedicated error code, and every error code has at least one ne
 
 **Replay and idempotency.** Solana already deduplicates identical signatures. The per-agent **monotonic nonce** adds protection against the case that matters: the same *intent* signed again on a retry. A retry with the same nonce lands at most once, and every later attempt fails with `InvalidNonce`. So per agent, each logical request executes **at most once on-chain**. Across external systems such as webhooks, delivery is at-least-once, and we don't claim exactly-once.
 
+**Agent-native safety features (added after Phase 1 review):**
+
+| Feature | Instructions | Rule |
+|---|---|---|
+| **Payment purpose** | `execute_transfer`, `request_transfer` take `purpose: [u8; 64]` + `intent_hash: [u8; 32]` | An empty purpose is rejected (`MissingPurpose`). Both are stored in the `TransactionRecord`, so every on-chain payment says why it happened and can commit to a hash of the agent's reasoning. |
+| **Approval escalation** | `request_transfer` (agent), `approve_request` (owner), `deny_request` (owner or guardian) | `ExecutionPolicy.approval_limit` (0 = off, else > `max_per_tx`). Up to that amount the agent may create an `ExecutionRequest` PDA (`["request", agent_authorization, nonce]`, consumes the nonce, TTL 60 s–7 days). Tokens move only when the owner approves. Approval re-checks account status, agent status and expiry, request expiry, the recipient allowlist, the destination and the balance. Approved amounts count toward the agent's daily spend but not the circuit breaker. |
+| **Circuit breaker** | `configure_circuit_breaker` (owner) | `VaultAccount.breaker_limit` caps total autonomous spending by **all agents** in that mint per 24 h window. An execution that would exceed it **succeeds without moving tokens**, suspends the account, consumes the nonce and writes a record with `outcome = BLOCKED_BY_BREAKER`. A failing transaction can't persist the freeze, so this path returns success; clients must read the record or the `CircuitBreakerTripped` event. To recover, the owner resets the breaker, then reactivates. |
+
 **Daily window caveat (documented):** the window is fixed and resets 24 hours after the first spend in a window. Across a reset, an agent can spend up to 2× `daily_limit` in a short span. A rolling window would need unbounded history, so this tradeoff is deliberate, and owners should size limits with it in mind. Clock source is `Clock::unix_timestamp`, which can drift by a few seconds.
 
 **Throughput note:** each agent's policy and authorization are write-locked per execution, so one agent's executions run one after another. Different agents on the same account can run in parallel, because the ExecutionAccount is read-only in `execute_transfer`.

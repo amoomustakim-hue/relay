@@ -116,7 +116,7 @@ fn suspend_and_reactivate() {
 fn spending_limit_update_keeps_spent_amount() {
     let mut f = Fixture::ready();
     f.execute(40 * UNIT).unwrap();
-    f.update_spending_limit(10 * UNIT, 45 * UNIT).unwrap();
+    f.update_spending_limit(10 * UNIT, 45 * UNIT, 0).unwrap();
     assert_code(f.execute(11 * UNIT), relay_err(RelayError::ExceedsPerTransactionLimit));
     assert_code(f.execute(6 * UNIT), relay_err(RelayError::ExceedsDailyLimit));
     f.execute(5 * UNIT).unwrap();
@@ -519,10 +519,10 @@ fn rejects_invalid_limits() {
     f.register_asset(&mint).unwrap();
     let agent = f.agent.pubkey();
     f.authorize_agent(&agent, ops::TRANSFER, None).unwrap();
-    assert_code(f.configure_policy(60, 50), relay_err(RelayError::InvalidLimits));
-    assert_code(f.configure_policy(0, 50), relay_err(RelayError::InvalidLimits));
-    f.configure_policy(50, 50).unwrap();
-    assert_code(f.update_spending_limit(51, 50), relay_err(RelayError::InvalidLimits));
+    assert_code(f.configure_policy(60, 50, 0), relay_err(RelayError::InvalidLimits));
+    assert_code(f.configure_policy(0, 50, 0), relay_err(RelayError::InvalidLimits));
+    f.configure_policy(50, 50, 0).unwrap();
+    assert_code(f.update_spending_limit(51, 50, 0), relay_err(RelayError::InvalidLimits));
 }
 
 #[test]
@@ -560,7 +560,7 @@ fn policy_requires_registered_asset() {
     f.initialize(0, None).unwrap();
     let agent = f.agent.pubkey();
     f.authorize_agent(&agent, ops::TRANSFER, None).unwrap();
-    assert_code(f.configure_policy(50, 100), anchor_err(AnchorError::AccountNotInitialized));
+    assert_code(f.configure_policy(50, 100, 0), anchor_err(AnchorError::AccountNotInitialized));
 }
 
 #[test]
@@ -591,4 +591,235 @@ fn depositor_must_own_source_account() {
         },
     );
     assert_code(f.send(&[ix], &[&thief]), anchor_err(AnchorError::ConstraintTokenOwner));
+}
+
+// =========================================================== payment purpose
+
+#[test]
+fn purpose_is_required_and_recorded() {
+    let mut f = Fixture::ready();
+    let agent = f.agent.insecure_clone();
+    let mut p = ExecParams::new(&agent.pubkey(), UNIT);
+    p.purpose = [0u8; 64];
+    assert_code(f.execute_with(&agent, p), relay_err(RelayError::MissingPurpose));
+
+    let mut p = ExecParams::new(&agent.pubkey(), 5 * UNIT);
+    p.purpose = purpose("invoice #1042 - cloud hosting");
+    f.execute_with(&agent, p).unwrap();
+    let record: TransactionRecord = f.fetch(&pda_record(&f.auth, 0));
+    assert_eq!(record.purpose, purpose("invoice #1042 - cloud hosting"));
+    assert_eq!(record.intent_hash, [9u8; 32]);
+    assert_eq!(record.outcome, relay_core::constants::OUTCOME_EXECUTED);
+}
+
+// =========================================================== approval escalation
+
+#[test]
+fn escalation_agent_asks_owner_approves() {
+    let mut f = Fixture::ready();
+    // 80 is above the agent's autonomous limit (50)...
+    assert_code(f.execute(80 * UNIT), relay_err(RelayError::ExceedsPerTransactionLimit));
+    // ...so it asks instead. Nothing moves yet.
+    let nonce = f.request_transfer(80 * UNIT).unwrap();
+    assert_eq!(nonce, 0);
+    assert_eq!(f.token_balance(&f.vault_ta), 1_000 * UNIT);
+    assert_eq!(f.agent_auth().next_nonce, 1);
+    let req: ExecutionRequest = f.fetch(&pda_request(&f.auth, 0));
+    assert_eq!((req.amount, req.destination), (80 * UNIT, f.recipient_ta));
+    assert_eq!(req.purpose, purpose("invoice #1042"));
+
+    // The agent cannot approve its own request.
+    let agent = f.agent.insecure_clone();
+    let dest = f.recipient_ta;
+    assert_code(f.approve_as(&agent, 0, &dest), relay_err(RelayError::NotOwner));
+
+    // Owner approves: tokens move, request closes (rent back to agent), record written.
+    let agent_lamports = f.lamports(&f.agent.pubkey());
+    let request_rent = f.lamports(&pda_request(&f.auth, 0));
+    f.approve(0).unwrap();
+    assert_eq!(f.token_balance(&f.recipient_ta), 80 * UNIT);
+    assert_eq!(f.token_balance(&f.vault_ta), 920 * UNIT);
+    assert!(!f.exists(&pda_request(&f.auth, 0)));
+    assert_eq!(f.lamports(&f.agent.pubkey()), agent_lamports + request_rent);
+    let record: TransactionRecord = f.fetch(&pda_record(&f.auth, 0));
+    assert_eq!(record.outcome, relay_core::constants::OUTCOME_APPROVED_BY_OWNER);
+    assert_eq!(record.purpose, purpose("invoice #1042"));
+    assert_eq!(record.rent_payer, f.owner.pubkey());
+
+    // Approved spend counts toward the agent's day: 80 spent, 20 left of 100.
+    assert_eq!(f.policy_state().spent_in_window, 80 * UNIT);
+    assert_code(f.execute(21 * UNIT), relay_err(RelayError::ExceedsDailyLimit));
+    f.execute(20 * UNIT).unwrap();
+    // The direct execution used the next nonce.
+    let record: TransactionRecord = f.fetch(&pda_record(&f.auth, 1));
+    assert_eq!(record.outcome, relay_core::constants::OUTCOME_EXECUTED);
+}
+
+#[test]
+fn escalation_request_validation() {
+    let mut f = Fixture::ready();
+    assert_code(f.request_transfer(500 * UNIT + 1), relay_err(RelayError::ExceedsApprovalLimit));
+    assert_code(f.request_transfer(0), relay_err(RelayError::ZeroAmount));
+    assert_code(
+        f.request_transfer_with(80 * UNIT, [0u8; 64], 3_600),
+        relay_err(RelayError::MissingPurpose),
+    );
+    assert_code(
+        f.request_transfer_with(80 * UNIT, purpose("x"), 59),
+        relay_err(RelayError::InvalidRequestTtl),
+    );
+    assert_code(
+        f.request_transfer_with(80 * UNIT, purpose("x"), 7 * 86_400 + 1),
+        relay_err(RelayError::InvalidRequestTtl),
+    );
+    // Same recipient/program rules as direct execution.
+    let r = f.recipient.pubkey();
+    f.remove_recipient(&r).unwrap();
+    assert_code(f.request_transfer(80 * UNIT), relay_err(RelayError::RecipientNotApproved));
+}
+
+#[test]
+fn escalation_disabled_when_approval_limit_is_zero() {
+    let mut f = Fixture::ready();
+    f.update_spending_limit(50 * UNIT, 100 * UNIT, 0).unwrap();
+    assert_code(f.request_transfer(80 * UNIT), relay_err(RelayError::EscalationDisabled));
+    // approval_limit must exceed max_per_tx when enabled.
+    assert_code(
+        f.update_spending_limit(50 * UNIT, 100 * UNIT, 50 * UNIT),
+        relay_err(RelayError::InvalidLimits),
+    );
+}
+
+#[test]
+fn owner_or_guardian_can_deny() {
+    let mut f = Fixture::ready();
+    let n0 = f.request_transfer(80 * UNIT).unwrap();
+    let n1 = f.request_transfer(90 * UNIT).unwrap();
+
+    let agent = f.agent.insecure_clone();
+    assert_code(f.deny_as(&agent, n0), relay_err(RelayError::NotOwnerOrGuardian));
+
+    let owner = f.owner.insecure_clone();
+    f.deny_as(&owner, n0).unwrap();
+    let guardian = f.guardian.insecure_clone();
+    f.deny_as(&guardian, n1).unwrap();
+
+    assert!(!f.exists(&pda_request(&f.auth, n0)));
+    assert!(!f.exists(&pda_request(&f.auth, n1)));
+    assert_eq!(f.token_balance(&f.vault_ta), 1_000 * UNIT);
+    // A denied request can not be approved.
+    assert_code(f.approve(n0), anchor_err(AnchorError::AccountNotInitialized));
+}
+
+#[test]
+fn expired_request_cannot_be_approved() {
+    let mut f = Fixture::ready();
+    let n = f.request_transfer_with(80 * UNIT, purpose("short-lived"), 60).unwrap();
+    f.warp(60);
+    assert_code(f.approve(n), relay_err(RelayError::RequestExpired));
+    let owner = f.owner.insecure_clone();
+    f.deny_as(&owner, n).unwrap(); // cleanup still works
+}
+
+#[test]
+fn approval_rechecks_agent_and_account_state() {
+    let mut f = Fixture::ready();
+    let n = f.request_transfer(80 * UNIT).unwrap();
+
+    let owner = f.owner.insecure_clone();
+    f.suspend_as(&owner).unwrap();
+    assert_code(f.approve(n), relay_err(RelayError::AccountSuspended));
+    f.reactivate_as(&owner).unwrap();
+
+    f.revoke_as(&owner).unwrap();
+    assert_code(f.approve(n), relay_err(RelayError::AgentRevoked));
+    assert_eq!(f.token_balance(&f.vault_ta), 1_000 * UNIT);
+}
+
+#[test]
+fn approval_must_pay_the_requested_destination() {
+    let mut f = Fixture::ready();
+    let n = f.request_transfer(80 * UNIT).unwrap();
+    let owner = f.owner.insecure_clone();
+    let wrong = f.owner_ta;
+    assert_code(f.approve_as(&owner, n, &wrong), relay_err(RelayError::RequestMismatch));
+}
+
+#[test]
+fn approval_rechecks_recipient_allowlist() {
+    let mut f = Fixture::ready();
+    let n = f.request_transfer(80 * UNIT).unwrap();
+    let r = f.recipient.pubkey();
+    f.remove_recipient(&r).unwrap();
+    assert_code(f.approve(n), relay_err(RelayError::RecipientNotApproved));
+}
+
+// =========================================================== circuit breaker
+
+#[test]
+fn circuit_breaker_freezes_account_instead_of_overspending() {
+    let mut f = Fixture::ready();
+    f.configure_breaker(60 * UNIT).unwrap();
+
+    f.execute(50 * UNIT).unwrap();
+    // 50 + 20 > 60: the transaction SUCCEEDS but moves nothing and freezes the account.
+    f.execute(20 * UNIT).unwrap();
+    assert_eq!(f.token_balance(&f.recipient_ta), 50 * UNIT);
+    assert_eq!(f.token_balance(&f.vault_ta), 950 * UNIT);
+    assert_eq!(f.execution_account().status, AccountStatus::Suspended);
+
+    let record: TransactionRecord = f.fetch(&pda_record(&f.auth, 1));
+    assert_eq!(record.outcome, relay_core::constants::OUTCOME_BLOCKED_BY_BREAKER);
+    assert_eq!(record.amount, 20 * UNIT);
+    assert_eq!(f.agent_auth().next_nonce, 2);
+    // The agent's own spend counter only includes what actually moved.
+    assert_eq!(f.policy_state().spent_in_window, 50 * UNIT);
+
+    // Frozen for every agent until the owner acts.
+    assert_code(f.execute(UNIT), relay_err(RelayError::AccountSuspended));
+
+    // Owner reviews, resets the breaker, reactivates.
+    let owner = f.owner.insecure_clone();
+    f.configure_breaker(60 * UNIT).unwrap();
+    f.reactivate_as(&owner).unwrap();
+    f.execute(20 * UNIT).unwrap();
+    assert_eq!(f.token_balance(&f.recipient_ta), 70 * UNIT);
+}
+
+#[test]
+fn circuit_breaker_counts_all_agents() {
+    let mut f = Fixture::ready();
+    f.configure_breaker(60 * UNIT).unwrap();
+
+    // A second agent on the same account, same mint, same recipient.
+    let agent2 = Keypair::new();
+    f.svm.airdrop(&agent2.pubkey(), 1_000_000_000).unwrap();
+    f.authorize_agent(&agent2.pubkey(), ops::TRANSFER, None).unwrap();
+    let r = f.recipient.pubkey();
+    f.add_recipient_for(&agent2.pubkey(), &r).unwrap();
+    f.add_program_for(&agent2.pubkey(), &token_program()).unwrap();
+    f.configure_policy_for(&agent2.pubkey(), 50 * UNIT, 100 * UNIT, 0).unwrap();
+
+    f.execute(40 * UNIT).unwrap();
+    let auth2 = pda_agent(&f.ea, &agent2.pubkey());
+    let mut p = ExecParams::new(&agent2.pubkey(), 30 * UNIT);
+    p.auth = Some(auth2);
+    p.policy = Some(pda_policy(&auth2, &f.mint));
+    f.execute_with(&agent2, p).unwrap(); // trips: 40 + 30 > 60
+    assert_eq!(f.execution_account().status, AccountStatus::Suspended);
+    assert_eq!(f.token_balance(&f.recipient_ta), 40 * UNIT);
+}
+
+#[test]
+fn circuit_breaker_is_owner_only_and_resets_window() {
+    let mut f = Fixture::ready();
+    let guardian = f.guardian.insecure_clone();
+    assert_code(f.configure_breaker_as(&guardian, 10), relay_err(RelayError::NotOwner));
+    f.configure_breaker(60 * UNIT).unwrap();
+    f.execute(50 * UNIT).unwrap();
+    f.warp(WINDOW_SECONDS);
+    f.execute(50 * UNIT).unwrap(); // new window for both the agent limits and the breaker
+    let vault: VaultAccount = f.fetch(&f.vault);
+    assert_eq!(vault.breaker_spent, 50 * UNIT);
+    assert_eq!(f.execution_account().status, AccountStatus::Active);
 }

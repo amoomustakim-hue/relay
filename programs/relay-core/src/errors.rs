@@ -63,6 +63,18 @@ pub enum RelayError {
     InvalidOwner,
     #[msg("Arithmetic overflow")]
     ArithmeticOverflow,
+    #[msg("Approval escalation is not enabled for this policy")]
+    EscalationDisabled, // 6029
+    #[msg("Amount exceeds the approval limit")]
+    ExceedsApprovalLimit,
+    #[msg("Execution request has expired")]
+    RequestExpired,
+    #[msg("Request TTL must be between 60 seconds and 7 days")]
+    InvalidRequestTtl,
+    #[msg("A payment purpose is required")]
+    MissingPurpose,
+    #[msg("Accounts do not match the execution request")]
+    RequestMismatch,
 }
 
 impl From<PolicyError> for RelayError {
