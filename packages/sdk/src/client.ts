@@ -1,4 +1,4 @@
-import { AnchorProvider, BN, Program } from "@anchor-lang/core";
+import { AnchorProvider, BN, Program } from "./anchor.js";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
