@@ -168,7 +168,10 @@ function RuntimePanel({ address }: { address: string }) {
         <ul className="divide-y divide-line text-sm">
           {state.attempts.map((a) => (
             <li key={a.signature} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="font-mono text-xs">{shortAddr(a.signature, 8)}</span>
+              <a href={a.explorerUrl} target="_blank" rel="noreferrer" className="font-mono text-xs hover:underline">
+                {shortAddr(a.signature, 8)}
+              </a>
+              <span className="text-muted">{a.instruction ?? "unknown"}</span>
               <span className="text-muted">{a.error ?? a.status}</span>
               <Badge tone={a.status === "rejected" ? "bad" : "neutral"}>{a.status}</Badge>
             </li>

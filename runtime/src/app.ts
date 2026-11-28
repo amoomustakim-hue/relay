@@ -161,6 +161,23 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   const { store, executions, cluster } = deps;
 
+  // CORS for READ routes only, so RELAY Studio (a static site) can show indexed activity.
+  // Write/admin routes stay same-origin. RELAY_CORS_ORIGINS: comma-separated origins, default "*".
+  const corsOrigins = (process.env.RELAY_CORS_ORIGINS ?? "*").split(",").map((s) => s.trim()).filter(Boolean);
+  app.addHook("onRequest", async (req, reply) => {
+    if (req.method !== "GET" && req.method !== "OPTIONS") return;
+    const origin = req.headers.origin;
+    const allow = corsOrigins.includes("*") ? "*" : origin && corsOrigins.includes(origin) ? origin : null;
+    if (!allow) return;
+    reply.header("access-control-allow-origin", allow);
+    reply.header("vary", "origin");
+    if (req.method === "OPTIONS") {
+      reply.header("access-control-allow-methods", "GET");
+      reply.header("access-control-allow-headers", "accept, content-type");
+      return reply.status(204).send();
+    }
+  });
+
   await app.register(swagger, {
     openapi: {
       info: {
