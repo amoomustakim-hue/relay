@@ -300,7 +300,16 @@ fn rejects_vault_as_destination() {
     let agent = f.agent.insecure_clone();
     let mut p = ExecParams::new(&agent.pubkey(), UNIT);
     p.destination = Some(f.vault_ta);
-    assert_code(f.execute_with(&agent, p), relay_err(RelayError::InvalidDestination));
+    // Anchor 1.x rejects the duplicate mutable account before our handler runs; the handler's
+    // own `InvalidDestination` check remains as defense in depth.
+    assert_code_in(
+        f.execute_with(&agent, p),
+        &[
+            anchor_err(AnchorError::ConstraintDuplicateMutableAccount),
+            relay_err(RelayError::InvalidDestination),
+        ],
+    );
+    assert_eq!(f.token_balance(&f.vault_ta), 1_000 * UNIT);
 }
 
 #[test]
