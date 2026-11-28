@@ -13,6 +13,8 @@ repository = "https://github.com/amoomustakim-hue/relay"
 
 [profile.release]
 overflow-checks = true
+# Size-optimized: program rent on Solana scales with binary size.
+opt-level = "z"
 lto = "fat"
 codegen-units = 1
 
