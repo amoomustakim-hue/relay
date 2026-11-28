@@ -75,3 +75,20 @@ jobs:
             target/idl/relay_core.json
             target/types/relay_core.ts
           if-no-files-found: warn
+
+  typescript:
+    name: TypeScript packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: SDK build + unit tests
+        run: pnpm --filter @relay-protocol/sdk test
+      - name: Type-check examples
+        run: pnpm --filter @relay-protocol/examples exec tsc -p tsconfig.json

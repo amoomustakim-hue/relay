@@ -1,0 +1,7 @@
+packages:
+  - packages/sdk
+  - packages/mcp
+  - cli
+  - examples
+  - runtime
+  - apps/studio
