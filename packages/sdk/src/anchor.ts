@@ -4,7 +4,7 @@ import * as anchorNs from "@anchor-lang/core";
 
 type AnchorModule = typeof anchorNs;
 const mod = anchorNs as unknown as AnchorModule & { default?: AnchorModule };
-const anchor: AnchorModule = mod.BN && mod.Program ? mod : (mod.default as AnchorModule);
+const anchor: AnchorModule = mod.BN && mod.Program && mod.AnchorProvider ? mod : (mod.default as AnchorModule);
 
 export const AnchorProvider = anchor.AnchorProvider;
 export const BN = anchor.BN;
