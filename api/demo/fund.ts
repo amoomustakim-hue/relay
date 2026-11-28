@@ -1,16 +1,10 @@
 // POST /api/demo/fund  { "owner": "<base58 wallet address>" }
 // Vercel Serverless Function. See ../_lib/demo-fund.ts for the safeguards.
-import { Connection } from "@solana/web3.js";
-import { configFromEnv, handleFund, parseFunderKey, RateLimiter } from "../_lib/demo-fund";
+// Dependencies are loaded lazily so a startup failure returns a JSON error instead of crashing.
 
-const config = configFromEnv(process.env);
-const funder = parseFunderKey(process.env.DEMO_FUNDER_SECRET_KEY);
-const connection = new Connection(config.rpcUrl, "confirmed");
-const ipLimiter = new RateLimiter(config.perIpPerHour);
-const globalLimiter = new RateLimiter(config.perInstancePerHour);
-const allowedOrigins = (process.env.DEMO_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+type Lib = typeof import("../_lib/demo-fund");
+type Web3 = typeof import("@solana/web3.js");
 
-// Minimal request/response shapes so no @vercel/node dependency is needed.
 interface Req {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
@@ -23,7 +17,33 @@ interface Res {
   end(): void;
 }
 
+let state:
+  | {
+      lib: Lib;
+      deps: import("../_lib/demo-fund").FundDeps;
+    }
+  | undefined;
+
+async function init() {
+  if (state) return state;
+  const lib: Lib = await import("../_lib/demo-fund");
+  const web3: Web3 = await import("@solana/web3.js");
+  const config = lib.configFromEnv(process.env);
+  state = {
+    lib,
+    deps: {
+      connection: new web3.Connection(config.rpcUrl, "confirmed"),
+      funder: lib.parseFunderKey(process.env.DEMO_FUNDER_SECRET_KEY),
+      config,
+      ipLimiter: new lib.RateLimiter(config.perIpPerHour),
+      globalLimiter: new lib.RateLimiter(config.perInstancePerHour),
+    },
+  };
+  return state;
+}
+
 export default async function handler(req: Req, res: Res) {
+  const allowedOrigins = (process.env.DEMO_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const origin = typeof req.headers.origin === "string" ? req.headers.origin : "";
   if (origin && allowedOrigins.includes(origin)) {
     res.setHeader("access-control-allow-origin", origin);
@@ -33,6 +53,14 @@ export default async function handler(req: Req, res: Res) {
   }
   res.setHeader("cache-control", "no-store");
   if (req.method === "OPTIONS") return res.status(204).end();
+
+  let s: Awaited<ReturnType<typeof init>>;
+  try {
+    s = await init();
+  } catch (e) {
+    console.error("demo fund init failed", e);
+    return res.status(503).json({ ok: false, error: "demo_unavailable", detail: `init_failed: ${String((e as Error)?.message ?? e).slice(0, 300)}` });
+  }
 
   const fwd = req.headers["x-forwarded-for"];
   const ip = (Array.isArray(fwd) ? fwd[0] : fwd ?? "unknown").split(",")[0].trim();
@@ -45,7 +73,7 @@ export default async function handler(req: Req, res: Res) {
     }
   }
   try {
-    const result = await handleFund(req.method, ip, body, { connection, funder, config, ipLimiter, globalLimiter });
+    const result = await s.lib.handleFund(req.method, ip, body, s.deps);
     if (result.status === 429 && "retryAfter" in result.body && result.body.retryAfter) {
       res.setHeader("retry-after", String(result.body.retryAfter));
     }
