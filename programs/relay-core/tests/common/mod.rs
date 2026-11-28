@@ -88,17 +88,17 @@ pub fn anchor_err(e: anchor_lang::error::ErrorCode) -> u32 {
 }
 
 #[track_caller]
-pub fn assert_code(res: Result<(), String>, expected: u32) {
+pub fn assert_code<T>(res: Result<T, String>, expected: u32) {
     match res {
-        Ok(()) => panic!("expected failure with code {expected}, but transaction succeeded"),
+        Ok(_) => panic!("expected failure with code {expected}, but transaction succeeded"),
         Err(e) => assert_eq!(custom_code(&e), Some(expected), "unexpected error: {e}"),
     }
 }
 
 #[track_caller]
-pub fn assert_code_in(res: Result<(), String>, expected: &[u32]) {
+pub fn assert_code_in<T>(res: Result<T, String>, expected: &[u32]) {
     match res {
-        Ok(()) => panic!("expected failure with one of {expected:?}, but transaction succeeded"),
+        Ok(_) => panic!("expected failure with one of {expected:?}, but transaction succeeded"),
         Err(e) => {
             let c = custom_code(&e);
             assert!(c.map_or(false, |c| expected.contains(&c)), "unexpected error: {e}");
