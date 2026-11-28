@@ -54,13 +54,21 @@ const MCP_CONFIG = `{
   }
 }`;
 
-const CLI_USAGE = `# Run the end-to-end Devnet smoke test from a clone of the repo
+const CLI_USAGE = `# Build from a clone of the repo (see cli/README.md)
 pnpm install
-pnpm --filter @relay-protocol/sdk build
-RELAY_FUNDER_KEYPAIR=path/to/funded-devnet-keypair.json pnpm smoke:devnet
+pnpm --filter @relay-protocol/sdk build && pnpm --filter @relay-protocol/cli build
 
-# relay CLI (planned, Phase 6): every command calls the SDK against a real cluster
-relay dev          # local validator with RELAY Core loaded`;
+# Owner
+relay account create --guardian <guardian>
+relay account register-asset <ea> <mint>
+relay account deposit <ea> <mint> 1000
+relay agent authorize <ea> <agent> --label payroll-bot
+relay agent allow-recipient <ea> <agent> <supplierWallet>
+relay agent allow-program <ea> <agent>
+relay policy set <ea> <agent> <mint> --max-per-tx 50 --daily 300 --approval 500
+
+# Agent
+relay --keypair agent.json execute <ea> <mint> <recipient> 20 --purpose "invoice #1042"`;
 
 export default function DeveloperPage() {
   return (
