@@ -24,3 +24,6 @@ Thumbs.db
 .vscode/
 examples/.demo/
 *.tsbuildinfo
+
+# Local agent worktrees / tooling
+.claude/
