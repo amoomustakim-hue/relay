@@ -157,7 +157,9 @@ function PublicShell({ children, wide }: { children: React.ReactNode; wide: bool
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const norm = pathname.endsWith("/") ? pathname : `${pathname}/`;
-  if (norm === "/" || norm === "/try/") return <PublicShell wide={norm === "/"}>{children}</PublicShell>;
+  // The landing page brings its own light-themed chrome (see app/page.tsx).
+  if (norm === "/") return <>{children}</>;
+  if (norm === "/try/") return <PublicShell wide={false}>{children}</PublicShell>;
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       <aside className="border-b border-line bg-panel lg:sticky lg:top-0 lg:h-screen lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r">
