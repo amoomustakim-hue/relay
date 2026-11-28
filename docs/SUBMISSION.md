@@ -28,7 +28,10 @@ Autonomous agents need to pay for things, but handing an AI a private key is rec
 | Approval escalation, purpose, circuit breaker | Implemented, tested, exercised on Devnet |
 | TypeScript SDK | Working, used by every demo |
 | MCP server (10 tools) + example agent | Working on Devnet |
-| CLI, Python SDK, runtime, Studio | See each README for tested status at submission time |
+| `relay` CLI | 33 commands, 52 tests. Read-only commands verified on Devnet; signing commands compile and parse their arguments but haven't been exercised end-to-end |
+| Python SDK | Byte-for-byte parity with the TS SDK on all 27 instructions; 55 offline + 7 read-only Devnet tests |
+| Runtime (Fastify + Postgres) | Indexed all 20 proof transactions, including the 4 on-chain rejections; 27 unit tests + Devnet test; Postgres path tested in CI |
+| RELAY Studio | Static dashboard showing live Devnet data (Inspect mode needs no wallet). Wallet-signed actions are implemented but not yet exercised end-to-end |
 | External adapters (Jupiter, Kamino) | **Specified, not implemented** |
 | Audit | **None.** Devnet only |
 

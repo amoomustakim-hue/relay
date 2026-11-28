@@ -20,7 +20,10 @@ All notable changes to RELAY. The format follows [Keep a Changelog](https://keep
 - `@relay-protocol/mcp`: MCP server with 10 restricted agent tools.
 - `relay-adapters` crate, adapter standard, manifest schema, built-in adapter manifest.
 - Examples: Devnet smoke test ([proof](docs/devnet-proof.md)), persistent demo setup, MCP-driven example agent.
-- CLI, Python SDK, runtime and Studio: see their package READMEs.
+- `relay` CLI (`cli/`): account, agent, policy, request, execute, simulate, transaction, adapter, dev, test and deploy commands.
+- Python SDK (`packages/python`, `relay-protocol`): IDL-driven codec, all instructions, async client, parity fixtures with the TS SDK.
+- RELAY Runtime (`runtime/`): idempotent submission, an indexer that also stores on-chain rejections, an activity API, HMAC-signed webhooks, and Memory and Postgres stores.
+- RELAY Studio (`apps/studio`): static Next.js dashboard (accounts, agents, requests, transactions, adapters, developer, settings) with a read-only Inspect mode. Deployed to GitHub Pages by `studio-pages.yml`.
 
 ### Testing
 - 54 LiteSVM integration tests (including the rejection-case matrix), 12 policy-engine tests with property tests, adapter crate tests, SDK and MCP unit tests. All run in CI.
