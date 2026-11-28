@@ -44,9 +44,9 @@ export const UNIT = 10n ** BigInt(SANDBOX_DECIMALS);
 export const SANDBOX_MINT_AMOUNT = 1_000n * UNIT;
 export const SANDBOX_POLICY = { maxPerTx: 50n * UNIT, dailyLimit: 100n * UNIT, approvalLimit: 500n * UNIT };
 /** SOL sent from the owner to the burner agent: tx fees + rent for records, requests and ATAs. */
-export const AGENT_FUNDING_LAMPORTS = Math.round(0.04 * LAMPORTS_PER_SOL);
-const AGENT_MIN_LAMPORTS = Math.round(0.02 * LAMPORTS_PER_SOL);
-export const MIN_OWNER_SOL = 0.1;
+export const AGENT_FUNDING_LAMPORTS = Math.round(0.025 * LAMPORTS_PER_SOL);
+const AGENT_MIN_LAMPORTS = Math.round(0.012 * LAMPORTS_PER_SOL);
+export const MIN_OWNER_SOL = 0.05;
 export const DEVNET_GENESIS = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
 
 // ---------------------------------------------------------------- local persistence

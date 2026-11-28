@@ -14,7 +14,9 @@ import {
   RequestInfo,
   VaultInfo,
 } from "@relay-protocol/sdk";
+import { KeypairWallet } from "@relay-protocol/sdk";
 import { DEMO_EXECUTION_ACCOUNT, STORAGE_KEYS, storageGet, storageSet } from "./constants";
+import { loadDemoOwner, useSession } from "./session";
 import { parsePubkey } from "./format";
 
 /** Signer stand-in for read-only access (Inspect mode). It can never sign. */
@@ -50,7 +52,10 @@ interface RelayCtx {
   readClient: RelayClient;
   /** Client signing with the connected wallet, or null. */
   walletClient: RelayClient | null;
+  /** Public key of whoever signs owner actions (demo owner key or connected wallet). */
   walletKey: PublicKey | null;
+  /** The signer itself, for code that batches transactions (onboarding). */
+  signer: RelayWallet | null;
   selected: string | null;
   select(address: string | null): void;
   data: AccountData | null;
@@ -67,11 +72,17 @@ export function RelayProvider({ children }: { children: React.ReactNode }) {
   const anchorWallet = useAnchorWallet();
 
   const readClient = useMemo(() => new RelayClient(connection, READ_ONLY_WALLET), [connection]);
-  const walletClient = useMemo(
-    () => (anchorWallet ? new RelayClient(connection, anchorWallet as RelayWallet) : null),
-    [connection, anchorWallet],
-  );
-  const walletKey = anchorWallet?.publicKey ?? null;
+  const { session } = useSession();
+  // The signer is the demo owner key (demo session) or the connected wallet. A wallet session
+  // only signs when the connected wallet is the one that signed in.
+  const demoOwner = useMemo(() => (session?.kind === "demo" ? loadDemoOwner() : null), [session]);
+  const signer: RelayWallet | null = useMemo(() => {
+    if (demoOwner) return new KeypairWallet(demoOwner);
+    if (anchorWallet && (!session || session.kind !== "wallet" || anchorWallet.publicKey.toBase58() === session.owner)) return anchorWallet as RelayWallet;
+    return null;
+  }, [demoOwner, anchorWallet, session]);
+  const walletClient = useMemo(() => (signer ? new RelayClient(connection, signer) : null), [connection, signer]);
+  const walletKey = signer?.publicKey ?? null;
 
   const [selected, setSelected] = useState<string | null>(null);
   useEffect(() => {
@@ -135,7 +146,7 @@ export function RelayProvider({ children }: { children: React.ReactNode }) {
   }, [walletKey, data]);
 
   return (
-    <Ctx.Provider value={{ readClient, walletClient, walletKey, selected, select, data, loading, error, refresh, role }}>
+    <Ctx.Provider value={{ readClient, walletClient, walletKey, signer, selected, select, data, loading, error, refresh, role }}>
       {children}
     </Ctx.Provider>
   );

@@ -15,7 +15,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="font-display text-3xl font-bold tracking-[-0.03em] sm:text-4xl">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-muted">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -25,14 +25,14 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function Card({ title, actions, children, className, pad = true }: { title?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string; pad?: boolean }) {
   return (
-    <section className={cx("rounded-lg border border-line bg-panel", className)}>
+    <section className={cx("rounded-[28px] border border-line bg-panel shadow-[0_1px_2px_rgba(18,19,28,0.04)]", className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-[13px] font-medium text-fg">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
+          <h2 className="font-display text-[15px] font-semibold text-fg">{title}</h2>
           {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
         </header>
       )}
-      <div className={pad ? "p-4" : undefined}>{children}</div>
+      <div className={pad ? "p-5" : undefined}>{children}</div>
     </section>
   );
 }
@@ -52,7 +52,7 @@ export function KV({ rows }: { rows: [React.ReactNode, React.ReactNode][] }) {
 
 export function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-line bg-panel px-4 py-3">
+    <div className="rounded-[24px] border border-line bg-panel px-5 py-4">
       <div className="text-xs uppercase tracking-wide text-faint">{label}</div>
       <div className="mt-1 font-mono text-xl tabular-nums text-fg">{value}</div>
       {sub && <div className="mt-0.5 text-xs text-muted">{sub}</div>}
@@ -62,7 +62,7 @@ export function Stat({ label, value, sub }: { label: string; value: React.ReactN
 
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-md border border-dashed border-line px-4 py-8 text-center">
+    <div className="rounded-[24px] border border-dashed border-line px-4 py-8 text-center">
       <div className="text-sm text-fg">{title}</div>
       {children && <div className="mx-auto mt-1 max-w-md text-sm text-muted">{children}</div>}
     </div>
@@ -71,7 +71,7 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
 
 export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "bad"; children: React.ReactNode }) {
   const c = tone === "warn" ? "border-warn/30 text-warn" : tone === "bad" ? "border-bad/30 text-bad" : "border-accent/25 text-accent";
-  return <div className={cx("rounded-md border bg-panel px-3 py-2 text-sm", c)}>{children}</div>;
+  return <div className={cx("rounded-2xl border bg-panel px-4 py-3 text-sm", c)}>{children}</div>;
 }
 
 // ---------------------------------------------------------------- badges
@@ -85,7 +85,7 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
     bad: "border-bad/35 text-bad bg-bad/5",
     accent: "border-accent/35 text-accent bg-accent/5",
   }[tone];
-  return <span className={cx("inline-flex items-center whitespace-nowrap rounded border px-1.5 py-px font-mono text-[11px] uppercase tracking-wide", c)}>{children}</span>;
+  return <span className={cx("inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold", c)}>{children}</span>;
 }
 
 export function OutcomeBadge({ outcome }: { outcome: string }) {
@@ -110,7 +110,7 @@ export function CopyButton({ text, className }: { text: string; className?: stri
       onClick={() => {
         navigator.clipboard?.writeText(text).then(() => setDone(true), () => undefined);
       }}
-      className={cx("shrink-0 rounded px-1 text-[11px] text-faint hover:bg-line hover:text-fg", className)}
+      className={cx("shrink-0 rounded-full px-1.5 text-[11px] text-faint hover:bg-line hover:text-fg", className)}
       title="Copy"
       aria-label="Copy to clipboard"
     >
@@ -149,17 +149,17 @@ export function Button({
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "default" | "primary" | "danger" | "ghost"; size?: "sm" | "md" }) {
   const v = {
-    default: "border-line2 bg-panel2 text-fg hover:bg-line",
-    primary: "border-accent/60 bg-accent text-bg hover:bg-accent-strong",
+    default: "border-line2 bg-panel text-fg hover:bg-panel2",
+    primary: "border-transparent bg-accent text-white hover:bg-accent-strong",
     danger: "border-bad/40 bg-transparent text-bad hover:bg-bad/10",
     ghost: "border-transparent bg-transparent text-muted hover:text-fg hover:bg-panel2",
   }[variant];
-  const s = size === "sm" ? "h-7 px-2 text-xs" : "h-8.5 px-3 text-[13px]";
+  const s = size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-[13.5px]";
   return (
     <button
       type="button"
       {...props}
-      className={cx("inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40", v, s, className)}
+      className={cx("inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40", v, s, className)}
     />
   );
 }
@@ -175,7 +175,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 }
 
 export const inputCls =
-  "h-9 w-full rounded-md border border-line2 bg-bg px-2.5 text-sm text-fg placeholder:text-faint focus:border-accent/70 focus:outline-none";
+  "h-9 w-full rounded-xl border border-line2 bg-panel px-3 text-sm text-fg placeholder:text-faint focus:border-accent/70 focus:outline-none";
 export const monoInputCls = `${inputCls} font-mono text-[12.5px]`;
 
 export function Modal({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose(): void; children: React.ReactNode; footer?: React.ReactNode }) {
@@ -192,7 +192,7 @@ export function Modal({ open, title, onClose, children, footer }: { open: boolea
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-lg border border-line bg-panel sm:max-w-lg sm:rounded-lg"
+        className="max-h-[90vh] w-full overflow-y-auto rounded-t-[28px] border border-line bg-panel shadow-2xl sm:max-w-lg sm:rounded-[28px]"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -239,12 +239,12 @@ export function Drawer({ open, title, onClose, children }: { open: boolean; titl
 
 export function Code({ children, lang }: { children: string; lang?: string }) {
   return (
-    <div className="relative rounded-md border border-line bg-bg">
-      <div className="flex items-center justify-between border-b border-line px-3 py-1.5">
-        <span className="font-mono text-[11px] uppercase tracking-wide text-faint">{lang ?? "text"}</span>
+    <div className="relative rounded-2xl border border-navy2 bg-navy text-white">
+      <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
+        <span className="font-mono text-[11px] uppercase tracking-wide text-white/50">{lang ?? "text"}</span>
         <CopyButton text={children} />
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-[12.5px] leading-relaxed text-fg/90">
+      <pre className="overflow-x-auto p-4 font-mono text-[12.5px] leading-relaxed text-white/90">
         <code>{children}</code>
       </pre>
     </div>

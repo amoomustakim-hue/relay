@@ -8,6 +8,7 @@ import { SolflareWalletAdapter } from "@solana/wallet-adapter-wallets";
 import { SettingsProvider, useSettings } from "@/lib/settings";
 import { RelayProvider } from "@/lib/relay";
 import { TxProvider } from "@/lib/tx";
+import { SessionProvider } from "@/lib/session";
 
 function Chain({ children }: { children: React.ReactNode }) {
   const { rpcUrl } = useSettings();
@@ -30,7 +31,9 @@ function Chain({ children }: { children: React.ReactNode }) {
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <SettingsProvider>
-      <Chain>{children}</Chain>
+      <SessionProvider>
+        <Chain>{children}</Chain>
+      </SessionProvider>
     </SettingsProvider>
   );
 }
