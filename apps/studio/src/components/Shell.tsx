@@ -15,12 +15,13 @@ const WalletMultiButton = dynamic(() => import("@solana/wallet-adapter-react-ui"
 });
 
 const NAV: { href: string; label: string; group?: string }[] = [
-  { href: "/", label: "Overview", group: "Account" },
+  { href: "/overview/", label: "Overview", group: "Account" },
   { href: "/accounts/", label: "Execution Accounts" },
   { href: "/agents/", label: "Agents" },
   { href: "/requests/", label: "Requests" },
   { href: "/transactions/", label: "Transactions" },
-  { href: "/adapters/", label: "Adapters", group: "Protocol" },
+  { href: "/try/", label: "Try on Devnet", group: "Protocol" },
+  { href: "/adapters/", label: "Adapters" },
   { href: "/developer/", label: "Developer" },
   { href: "/settings/", label: "Settings" },
 ];
@@ -84,8 +85,79 @@ function InspectBar() {
   );
 }
 
+function DevnetBadge() {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded border border-warn/40 bg-warn/10 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tracking-widest text-warn">
+      <span className="h-1.5 w-1.5 rounded-full bg-warn" />
+      DEVNET
+    </span>
+  );
+}
+
+/** Top-bar layout for the public landing page and the sandbox (no account sidebar). */
+function PublicShell({ children, wide }: { children: React.ReactNode; wide: boolean }) {
+  const pathname = usePathname() ?? "/";
+  const links = [
+    { href: "/try/", label: "Try it" },
+    { href: "/overview/", label: "Studio" },
+    { href: "/developer/", label: "Developers" },
+  ];
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 lg:px-6">
+          <Link href="/" className="flex items-center gap-2">
+            <span className="grid h-6 w-6 place-items-center rounded bg-accent font-mono text-[11px] font-bold text-bg">R</span>
+            <span className="text-[15px] font-semibold tracking-tight">RELAY</span>
+          </Link>
+          <DevnetBadge />
+          <nav className="ml-2 hidden items-center gap-1 sm:flex" aria-label="Site">
+            {links.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className={cx("rounded-md px-2.5 py-1.5 text-[13px]", isActive(pathname, l.href) ? "text-fg" : "text-muted hover:text-fg")}
+              >
+                {l.label}
+              </Link>
+            ))}
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="rounded-md px-2.5 py-1.5 text-[13px] text-muted hover:text-fg">
+              GitHub ↗
+            </a>
+          </nav>
+          <div className="ml-auto">
+            <WalletMultiButton />
+          </div>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-2 sm:hidden" aria-label="Site (mobile)">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className="whitespace-nowrap rounded-md px-2.5 py-1 text-[13px] text-muted hover:text-fg">
+              {l.label}
+            </Link>
+          ))}
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="whitespace-nowrap rounded-md px-2.5 py-1 text-[13px] text-muted">
+            GitHub ↗
+          </a>
+        </nav>
+      </header>
+      <main className={cx("mx-auto w-full flex-1 px-4 py-8 lg:px-6", wide ? "max-w-6xl" : "max-w-4xl")}>{children}</main>
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-4 text-xs text-faint lg:px-6">
+          <span>RELAY · Apache-2.0</span>
+          <span>Devnet only · not audited · no real funds</span>
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="hover:text-fg">
+            Source ↗
+          </a>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
+  const norm = pathname.endsWith("/") ? pathname : `${pathname}/`;
+  if (norm === "/" || norm === "/try/") return <PublicShell wide={norm === "/"}>{children}</PublicShell>;
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       <aside className="border-b border-line bg-panel lg:sticky lg:top-0 lg:h-screen lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r">
