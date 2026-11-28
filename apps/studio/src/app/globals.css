@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0b0c0e;
+  --color-panel: #121418;
+  --color-panel2: #181b20;
+  --color-line: #23272e;
+  --color-line2: #2e333b;
+  --color-fg: #e7e9ec;
+  --color-muted: #8a919b;
+  --color-faint: #5d636c;
+  --color-accent: #7cc4fa;
+  --color-accent-strong: #a6d8fc;
+  --color-good: #5fd39a;
+  --color-warn: #e8b85a;
+  --color-bad: #ef7a72;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+body {
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+/* Wallet adapter button, aligned with the Studio palette. */
+.wallet-adapter-button-trigger,
+.wallet-adapter-button {
+  background-color: var(--color-panel2) !important;
+  border: 1px solid var(--color-line2) !important;
+  color: var(--color-fg) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 6px !important;
+}
+.wallet-adapter-button:not([disabled]):hover {
+  background-color: var(--color-line) !important;
+}
+.wallet-adapter-button-start-icon {
+  width: 18px !important;
+  height: 18px !important;
+  margin-right: 8px !important;
+}
+.wallet-adapter-modal-wrapper {
+  background: var(--color-panel) !important;
+  font-family: var(--font-sans) !important;
+}
+.wallet-adapter-dropdown-list {
+  background: var(--color-panel2) !important;
+  font-family: var(--font-sans) !important;
+}
+
+nav[aria-label="Main"] {
+  scrollbar-width: none;
+}
+nav[aria-label="Main"]::-webkit-scrollbar {
+  display: none;
+}
+
+input,
+select,
+textarea {
+  color-scheme: dark;
+}
