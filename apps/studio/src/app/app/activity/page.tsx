@@ -15,7 +15,7 @@ const FILTERS = ["all", "executed", "approved_by_owner", "blocked_by_breaker"] a
 export default function TransactionsPage() {
   return (
     <>
-      <PageHeader title="Transactions" subtitle="TransactionRecord accounts written by RELAY Core for this Execution Account, newest first." />
+      <PageHeader title="Activity" subtitle="Every payment the RELAY program executed for this account, recorded on-chain. Newest first." />
       <AccountGate>{(d) => <TransactionsView data={d} />}</AccountGate>
     </>
   );
@@ -149,7 +149,7 @@ function RuntimePanel({ address }: { address: string }) {
       {state.status === "disabled" ? (
         <p className="text-sm text-muted">
           No runtime connected. Set a RELAY Runtime API URL in{" "}
-          <Link href="/settings/" className="text-accent hover:underline">
+          <Link href="/app/settings/" className="text-accent hover:underline">
             Settings
           </Link>{" "}
           to show indexed rejections alongside on-chain records.

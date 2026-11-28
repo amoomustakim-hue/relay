@@ -10,11 +10,18 @@ export function AccountGate({ children }: { children: (data: AccountData) => Rea
   const { selected, data, loading, error, select, refresh } = useRelay();
   if (!selected)
     return (
-      <Empty title="No Execution Account selected">
-        Pick one on <Link href="/accounts/" className="text-accent hover:underline">Execution Accounts</Link>, paste an address into Inspect, or{" "}
-        <button className="text-accent hover:underline" onClick={() => select(DEMO_EXECUTION_ACCOUNT)}>
-          load the Devnet demo account
-        </button>
+      <Empty title="You don't have an account yet">
+        <Link href="/onboarding/" className="font-semibold text-accent hover:underline">
+          Set up your account
+        </Link>{" "}
+        (about 20 seconds), pick one under{" "}
+        <Link href="/app/advanced/accounts/" className="font-semibold text-accent hover:underline">
+          Advanced
+        </Link>
+        , or{" "}
+        <Link href="/explore/" className="font-semibold text-accent hover:underline">
+          look at the read-only demo
+        </Link>
         .
       </Empty>
     );

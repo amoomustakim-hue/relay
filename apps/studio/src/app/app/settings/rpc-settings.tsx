@@ -16,7 +16,7 @@ function validUrl(s: string): boolean {
   }
 }
 
-export default function SettingsPage() {
+export function RpcSettings() {
   const s = useSettings();
   const { readClient } = useRelay();
   const [rpc, setRpc] = useState(s.rpcUrl);
@@ -33,7 +33,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Stored in this browser only (localStorage)." />
+      <h2 className="mb-3 font-display text-xl font-bold tracking-tight">Network</h2>
       <Card>
         <form
           className="space-y-5"

@@ -12,7 +12,7 @@ import { fmtAmount, fmtCountdown, fmtTime, shortAddr } from "@/lib/format";
 export default function RequestsPage() {
   return (
     <>
-      <PageHeader title="Requests" subtitle="Transfers above an agent's autonomous limit (and within its approval limit) wait here for the owner." />
+      <PageHeader title="Approvals" subtitle="When an agent wants to spend over its limit (but within its approval limit), it asks here. Nothing moves until you approve." />
       <AccountGate>{(d) => <RequestsView data={d} />}</AccountGate>
     </>
   );
