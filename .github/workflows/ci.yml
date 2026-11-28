@@ -92,3 +92,5 @@ jobs:
         run: pnpm --filter @relay-protocol/sdk test
       - name: Type-check examples
         run: pnpm --filter @relay-protocol/examples exec tsc -p tsconfig.json
+      - name: MCP server build + tests
+        run: pnpm --filter @relay-protocol/mcp test
