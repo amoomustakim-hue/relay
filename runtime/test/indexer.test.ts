@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { BN } from "@anchor-lang/core";
+import { BN } from "../src/parser.js";
 import { Keypair } from "@solana/web3.js";
 
 import { deriveWebhookEvents, parseRelayTransaction } from "../src/parser.js";

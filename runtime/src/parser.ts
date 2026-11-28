@@ -3,8 +3,8 @@ import * as anchorNs from "@anchor-lang/core";
 import type { Idl } from "@anchor-lang/core";
 const anchorMod = anchorNs as unknown as typeof anchorNs & { default?: typeof anchorNs };
 const anchor: typeof anchorNs = anchorMod.BorshCoder ? anchorMod : (anchorMod.default as typeof anchorNs);
-const { BN, BorshCoder, EventParser } = anchor;
-type BN = anchorNs.BN;
+export const { BN, BorshCoder, EventParser } = anchor;
+export type BN = anchorNs.BN;
 import { decodeFixedString, decodeRelayError, explorerTx, IDL, requestIdToString } from "@relay-protocol/sdk";
 import type { Cluster } from "@relay-protocol/sdk";
 import {

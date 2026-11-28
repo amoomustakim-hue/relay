@@ -1,4 +1,4 @@
-import { BN } from "@anchor-lang/core";
+import { BN } from "../src/parser.js";
 import { IDL, RELAY_PROGRAM_ID } from "@relay-protocol/sdk";
 import {
   Keypair,
