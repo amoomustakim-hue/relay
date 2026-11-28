@@ -10,6 +10,15 @@
     "build": "pnpm -r --filter ./packages/** --filter ./cli build",
     "test": "pnpm -r --filter ./packages/** --filter ./cli test",
     "sync-idl": "node scripts/sync-idl.mjs",
-    "smoke:devnet": "pnpm --filter @relay-protocol/examples smoke"
+    "smoke:devnet": "pnpm --filter @relay-protocol/examples smoke",
+    "test:api": "tsx --test tests/api/*.test.ts"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.98.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
   }
 }
