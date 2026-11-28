@@ -1,0 +1,32 @@
+# Local stack: RELAY Runtime + Postgres 16.  Run from runtime/:  docker compose up --build
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: relay
+      POSTGRES_DB: relay
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay"]
+      interval: 2s
+      retries: 30
+
+  runtime:
+    build:
+      context: ..
+      dockerfile: runtime/Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      STORE: postgres
+      DATABASE_URL: postgres://relay:relay@postgres:5432/relay
+      RELAY_RPC_URL: ${RELAY_RPC_URL:-https://api.devnet.solana.com}
+      RELAY_PROGRAM_ID: ${RELAY_PROGRAM_ID:-9yhzRYBeUKddHtsPbuCcSB9p76Syiz4H743t81Pw9215}
+      RELAY_RUNTIME_API_KEY: ${RELAY_RUNTIME_API_KEY:-}
+      PORT: 8787
+    ports: ["8787:8787"]
+
+volumes:
+  pgdata:
