@@ -220,7 +220,7 @@ mod tests {
     }
 
     mod props {
-        use super::super::*;
+        use super::*;
         use proptest::prelude::*;
 
         proptest! {
