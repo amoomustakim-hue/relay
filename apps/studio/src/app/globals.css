@@ -1,33 +1,38 @@
 @import "tailwindcss";
 
+/*
+ * RELAY design system: off-white base, violet / navy / sunflower panels, large radii, pill
+ * buttons, a tight grotesk display face. One palette for landing, sign-in, onboarding and the app.
+ * The semantic tokens (bg, panel, line, fg, muted, accent…) are what every component uses.
+ */
 @theme {
-  --color-bg: #0b0c0e;
-  --color-panel: #121418;
-  --color-panel2: #181b20;
-  --color-line: #23272e;
-  --color-line2: #2e333b;
-  --color-fg: #e7e9ec;
-  --color-muted: #8a919b;
-  --color-faint: #5d636c;
-  --color-accent: #7cc4fa;
-  --color-accent-strong: #a6d8fc;
-  --color-good: #5fd39a;
-  --color-warn: #e8b85a;
-  --color-bad: #ef7a72;
-  /* Light palette, used only by the public landing page (scoped under .landing). */
-  --color-l-bg: #f5f6f8;
-  --color-l-card: #ffffff;
-  --color-l-ink: #0c0e13;
-  --color-l-muted: #6b7280;
-  --color-l-faint: #9aa1ac;
-  --color-l-line: #e6e8ec;
-  --color-l-blue: #1769ff;
-  --color-l-blue-strong: #0b57e3;
-  --color-l-violet: #8b7cf6;
-  --color-l-red: #e5484d;
-  --color-l-amber: #d38a00;
-  --color-l-green: #1a9f5c;
+  --color-bg: #f6f5f1;
+  --color-panel: #ffffff;
+  --color-panel2: #f1eff8;
+  --color-line: #e6e3ee;
+  --color-line2: #d6d1e4;
+  --color-fg: #12131c;
+  --color-muted: #5d5f6e;
+  --color-faint: #8f92a3;
+  --color-accent: #7b6cf0;
+  --color-accent-strong: #6857e8;
+  --color-good: #128a63;
+  --color-warn: #a86a00;
+  --color-bad: #d2453b;
+
+  /* brand panels */
+  --color-violet: #7b6cf0;
+  --color-violet-soft: #ece9ff;
+  --color-navy: #12131c;
+  --color-navy2: #1d1f2b;
+  --color-sun: #ffd60a;
+  --color-sun-soft: #fff6c2;
+  --color-teal: #2ec4b6;
+  --color-coral: #ff7a59;
+  --color-cream: #f6f5f1;
+
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jbmono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -38,30 +43,35 @@ body {
 }
 
 body {
-  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
 }
 
-/* Wallet adapter button, aligned with the Studio palette. */
+input,
+select,
+textarea {
+  color-scheme: light;
+}
+
+/* Wallet adapter button, aligned with the design system (pill). */
 .wallet-adapter-button-trigger,
 .wallet-adapter-button {
-  background-color: var(--color-panel2) !important;
-  border: 1px solid var(--color-line2) !important;
-  color: var(--color-fg) !important;
+  background-color: var(--color-navy) !important;
+  border: 0 !important;
+  color: #fff !important;
   font-family: var(--font-sans) !important;
   font-size: 13px !important;
-  font-weight: 500 !important;
-  height: 34px !important;
-  line-height: 34px !important;
-  padding: 0 12px !important;
-  border-radius: 6px !important;
+  font-weight: 600 !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
 }
 .wallet-adapter-button:not([disabled]):hover {
-  background-color: var(--color-line) !important;
+  background-color: var(--color-navy2) !important;
 }
 .wallet-adapter-button-start-icon {
   width: 18px !important;
@@ -69,55 +79,65 @@ body {
   margin-right: 8px !important;
 }
 .wallet-adapter-modal-wrapper {
-  background: var(--color-panel) !important;
   font-family: var(--font-sans) !important;
+  border-radius: 28px !important;
 }
 .wallet-adapter-dropdown-list {
-  background: var(--color-panel2) !important;
   font-family: var(--font-sans) !important;
 }
 
-nav[aria-label="Main"] {
+.no-scrollbar {
   scrollbar-width: none;
 }
-nav[aria-label="Main"]::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 
-/* ---------------------------------------------------------------- landing (light scope) */
-.landing {
-  background: var(--color-l-bg);
-  color: var(--color-l-ink);
-  color-scheme: light;
-}
-.landing ::selection {
-  background: color-mix(in srgb, var(--color-l-blue) 22%, transparent);
-}
-@keyframes landing-rise {
+/* ---------------------------------------------------------------- motion */
+@keyframes relay-rise {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.landing-rise {
-  animation: landing-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+.rise {
+  animation: relay-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-.landing-rise-late {
-  animation: landing-rise 0.9s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .landing-rise,
-  .landing-rise-late {
-    animation: none;
+@keyframes relay-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
   }
 }
-
-input,
-select,
-textarea {
-  color-scheme: dark;
+.blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: relay-blink 4.2s infinite;
+}
+@keyframes relay-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.float {
+  animation: relay-float 5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .blink,
+  .float {
+    animation: none !important;
+  }
 }
