@@ -94,6 +94,8 @@ jobs:
         run: pnpm --filter @relay-protocol/examples exec tsc -p tsconfig.json
       - name: MCP server build + tests
         run: pnpm --filter @relay-protocol/mcp test
+      - name: Demo-fund API tests
+        run: pnpm test:api
       - name: CLI build + tests
         run: pnpm --filter @relay-protocol/cli test
       - name: Studio static build
