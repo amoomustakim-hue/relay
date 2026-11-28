@@ -34,6 +34,8 @@ jobs:
       - name: Build SDK
         run: pnpm --filter @relay-protocol/sdk build
       - name: Build Studio (static export, basePath /relay)
+        env:
+          NEXT_PUBLIC_BASE_PATH: /relay
         run: pnpm --filter @relay-protocol/studio build
       - name: Disable Jekyll
         run: touch apps/studio/out/.nojekyll

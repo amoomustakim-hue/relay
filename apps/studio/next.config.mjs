@@ -1,8 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Static export for GitHub Pages (https://amoomustakim-hue.github.io/relay/).
+  // Static export: served by Vercel at the domain root, or by GitHub Pages under /relay.
+  // Set NEXT_PUBLIC_BASE_PATH=/relay for GitHub Pages (see .github/workflows/studio-pages.yml).
   output: "export",
-  basePath: "/relay",
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
   // /relay/agents/ → agents/index.html, which every static host serves without rewrites.
   trailingSlash: true,
   images: { unoptimized: true },
