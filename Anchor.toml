@@ -1,0 +1,19 @@
+[toolchain]
+anchor_version = "1.2.2"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+relay_core = "9yhzRYBeUKddHtsPbuCcSB9p76Syiz4H743t81Pw9215"
+
+[programs.devnet]
+relay_core = "9yhzRYBeUKddHtsPbuCcSB9p76Syiz4H743t81Pw9215"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test -p relay-core -p relay-policies"

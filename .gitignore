@@ -1,0 +1,24 @@
+# Build output (includes target/deploy/*-keypair.json — program keypairs are NEVER committed)
+target/
+.anchor/
+test-ledger/
+
+# Keys and secrets
+*-keypair.json
+id.json
+.env
+.env.*
+!.env.example
+
+# JS / Python
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

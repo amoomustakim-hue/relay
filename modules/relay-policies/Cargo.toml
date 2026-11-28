@@ -1,0 +1,13 @@
+[package]
+name = "relay-policies"
+version = "0.1.0"
+description = "Pure, deterministic spending-policy engine for the RELAY protocol"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+proptest = "1"
