@@ -1,0 +1,129 @@
+name: Deploy to Devnet
+
+# Manual only. Builds relay-core and deploys (or upgrades) it on Solana Devnet.
+#
+# Required repository secrets (JSON byte-array keypairs, as written by solana-keygen):
+#   DEVNET_DEPLOYER_KEYPAIR      pays for the deploy and becomes the program's upgrade authority
+#   RELAY_CORE_PROGRAM_KEYPAIR   the program address keypair (9yhz…9215); needed for the first deploy
+#
+# Devnet only. Mainnet deploys must use a multisig upgrade authority and a verifiable build.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-devnet
+  cancel-in-progress: false
+
+env:
+  ANCHOR_VERSION: "1.2.2"
+  SOLANA_VERSION: "4.1.2"
+  PROGRAM_ID: "9yhzRYBeUKddHtsPbuCcSB9p76Syiz4H743t81Pw9215"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  deploy:
+    name: Build & deploy relay-core (devnet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Cache Solana CLI
+        id: cache-solana
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/solana
+          key: solana-${{ env.SOLANA_VERSION }}
+
+      - name: Install Solana CLI (Agave)
+        if: steps.cache-solana.outputs.cache-hit != 'true'
+        run: sh -c "$(curl -sSfL https://release.anza.xyz/v${SOLANA_VERSION}/install)"
+
+      - name: Install Anchor CLI (official prebuilt binary)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL -o "$HOME/.local/bin/anchor" \
+            "https://github.com/otter-sec/anchor/releases/download/v${ANCHOR_VERSION}/anchor-${ANCHOR_VERSION}-x86_64-unknown-linux-gnu"
+          chmod +x "$HOME/.local/bin/anchor"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Write keypairs from secrets
+        env:
+          DEPLOYER: ${{ secrets.DEVNET_DEPLOYER_KEYPAIR }}
+          PROGRAM: ${{ secrets.RELAY_CORE_PROGRAM_KEYPAIR }}
+        run: |
+          if [ -z "$DEPLOYER" ] || [ -z "$PROGRAM" ]; then
+            echo "::error::Missing DEVNET_DEPLOYER_KEYPAIR or RELAY_CORE_PROGRAM_KEYPAIR secret"; exit 1
+          fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/keys" target/deploy
+          printf '%s' "$DEPLOYER" > "$RUNNER_TEMP/keys/deployer.json"
+          printf '%s' "$PROGRAM"  > target/deploy/relay_core-keypair.json
+          mkdir -p "$HOME/.config/solana"
+          cp "$RUNNER_TEMP/keys/deployer.json" "$HOME/.config/solana/id.json"
+
+      - name: Check program address matches declare_id!
+        run: |
+          actual=$(solana-keygen pubkey target/deploy/relay_core-keypair.json)
+          echo "program keypair: $actual"
+          [ "$actual" = "$PROGRAM_ID" ] || { echo "::error::Program keypair does not match $PROGRAM_ID"; exit 1; }
+          grep -q "declare_id!(\"$PROGRAM_ID\")" programs/relay-core/src/lib.rs
+
+      - name: Build
+        run: anchor build
+
+      - name: Check deployer balance
+        run: |
+          solana config set --url devnet --keypair "$RUNNER_TEMP/keys/deployer.json"
+          echo "deployer: $(solana address)"
+          bal=$(solana balance --lamports | awk '{print $1}')
+          echo "balance: $bal lamports"
+          # Peak need ≈ 2 × program size in rent (buffer + program data) + fees.
+          need=$(( $(stat -c%s target/deploy/relay_core.so) * 2 * 6960 + 50000000 ))
+          echo "estimated need: $need lamports"
+          if [ "$bal" -lt "$need" ]; then
+            echo "::error::Deployer needs ~$(( need / 1000000000 + 1 )) SOL on devnet (has $(( bal / 1000000000 ))). Fund it at https://faucet.solana.com"; exit 1
+          fi
+
+      - name: Deploy / upgrade program
+        run: |
+          solana program deploy target/deploy/relay_core.so \
+            --program-id target/deploy/relay_core-keypair.json \
+            --keypair "$RUNNER_TEMP/keys/deployer.json" \
+            --url devnet \
+            --with-compute-unit-price 10000 \
+            --max-sign-attempts 50
+
+      - name: Verify on-chain
+        run: |
+          solana program show "$PROGRAM_ID" --url devnet
+          echo "### relay-core deployed to Devnet" >> "$GITHUB_STEP_SUMMARY"
+          echo "Program: [\`$PROGRAM_ID\`](https://explorer.solana.com/address/$PROGRAM_ID?cluster=devnet)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload IDL on-chain (best effort)
+        continue-on-error: true
+        run: anchor idl init "$PROGRAM_ID" --filepath target/idl/relay_core.json --provider.cluster devnet --provider.wallet "$RUNNER_TEMP/keys/deployer.json" || anchor idl upgrade "$PROGRAM_ID" --filepath target/idl/relay_core.json --provider.cluster devnet --provider.wallet "$RUNNER_TEMP/keys/deployer.json"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay-core-devnet-${{ github.sha }}
+          path: |
+            target/deploy/relay_core.so
+            target/idl/relay_core.json
+            target/types/relay_core.ts
+
+      - name: Remove keypairs
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys" target/deploy/relay_core-keypair.json "$HOME/.config/solana/id.json"
