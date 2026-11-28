@@ -1,0 +1,49 @@
+name: Runtime
+
+on:
+  push:
+    branches: [main]
+    paths: ["runtime/**", "packages/sdk/**", "pnpm-lock.yaml", ".github/workflows/runtime.yml"]
+  pull_request:
+    paths: ["runtime/**", "packages/sdk/**", "pnpm-lock.yaml", ".github/workflows/runtime.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Runtime tests (memory + Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: relay
+          POSTGRES_PASSWORD: relay
+          POSTGRES_DB: relay_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U relay"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build SDK
+        run: pnpm --filter @relay-protocol/sdk build
+      - name: Unit tests (MemoryStore, mocked RPC)
+        run: pnpm --filter @relay-protocol/runtime test
+      - name: Postgres integration tests
+        env:
+          DATABASE_URL: postgres://relay:relay@localhost:5432/relay_test
+        run: |
+          pnpm --filter @relay-protocol/runtime migrate
+          cd runtime && node --test --test-concurrency=1 dist/test/postgres.test.js

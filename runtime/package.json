@@ -1,0 +1,32 @@
+{
+  "name": "@relay-protocol/runtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RELAY Runtime: off-chain submission, indexing and webhook service for RELAY Core. Never an authority for permissions.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/server.js",
+    "migrate": "node dist/src/migrate.js",
+    "dev": "tsc -p tsconfig.json && node dist/src/server.js",
+    "test": "tsc -p tsconfig.json && node --test --test-concurrency=1 \"dist/test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.2.2",
+    "@fastify/swagger": "^9.9.5",
+    "@noble/curves": "^1.9.0",
+    "@relay-protocol/sdk": "workspace:*",
+    "@solana/web3.js": "^1.98.0",
+    "bs58": "^6.0.0",
+    "fastify": "^5.12.8",
+    "pg": "^8.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.7.0"
+  }
+}
